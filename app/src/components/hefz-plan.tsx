@@ -3,6 +3,7 @@ import { displayClassName, displayClassNames } from "../lib/teacher-name";
 import { Notice } from "./notice";
 import { VideoList, setWatched } from "./videos";
 import type { VideoView } from "../lib/video";
+import { buildReportMessage } from "../lib/report-message";
 
 type User = { id: string; role: "admin" | "teacher" | "memorizer"; roles?: string[]; display_name: string };
 type Day = { index: number; name: string; jdate: string; kind: "new" | "class" | "rest"; new: string | null; review: string[]; basket: string[]; done: boolean; future: boolean };
@@ -59,6 +60,21 @@ function TodayChecklist({ rev, onChanged }: { rev: number; onChanged: () => void
     setData(d => d && { ...d, items: d.items.map(x => x.key === it.key ? { ...x, done: next } : x) });
     try { await call("/api/plan", { weekNumber: data.week.week_number, dayIndex: data.day.index, item: it.key, done: next, programId: data.program?.id ?? null }, "POST"); setMsg(""); onChanged(); } catch (e: any) { setMsg("تیک ذخیره نشد: " + (e.message || "خطا")); void load(); }
   };
+  const [sending, setSending] = useState(false), [sent, setSent] = useState(false);
+  useEffect(() => { setSent(false); }, [date, rev]);
+  /** Posts today's ✅/❌ report as one message to the learner's own class chat. */
+  const sendToGroup = async () => {
+    if (!data?.day || sending) return;
+    setSending(true);
+    try {
+      const list = await call("/api/class-chat?list=1&own=1");
+      const classId: string | undefined = list.chats?.[0]?.classId;
+      if (!classId) throw new Error("کلاسی برای ارسال پیدا نشد.");
+      await call("/api/class-chat", { classId, text: buildReportMessage(`${data.day.name} ${data.day.jdate}`, data.items) }, "POST");
+      setSent(true); setMsg("");
+    } catch (e: any) { setMsg("ارسال نشد: " + (e.message || "خطا")); }
+    setSending(false);
+  };
   const show = async (k: string) => {
     const range = k.slice(k.indexOf("|") + 1);
     setOpen(o => o === k ? null : k);
@@ -111,6 +127,9 @@ function TodayChecklist({ rev, onChanged }: { rev: number; onChanged: () => void
             {open === it.key + "|" + r && (cache[r] === undefined ? <p className="empty-state">در حال بارگذاری…</p> : cache[r] ? <p className="verse-text" dir="rtl" lang="ar">{cache[r]!.verses.map(v => <span key={v.n}>{v.text} ﴿{fa(v.n)}﴾ </span>)}</p> : <p className="error-msg">متن این محدوده پیدا نشد.</p>)}
           </div>)}</div>
       </div>)}
+    </div>
+    <div className="plan-toolbar">
+      <button type="button" className="plan-more" disabled={sending || day.future} onClick={() => void sendToGroup()}>{sent ? "ارسال شد ✓ (ارسال دوباره)" : sending ? "در حال ارسال…" : "ارسال در گروه"}</button>
     </div>
   </article>;
 }
