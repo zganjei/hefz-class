@@ -8,7 +8,7 @@ import { ClassChat } from "./class-chat";
 import { searchNorm, displayTeacherName, displayClassName, displayClassNames } from "../lib/teacher-name";
 
 import { hasRole } from "../lib/roles";
-import { TeacherPlan, LearnerPlan, ClassPosition } from "./hefz-plan";
+import { TeacherPlan, ClassPosition } from "./hefz-plan";
 
 type User = { id: string; role: "admin" | "teacher" | "memorizer"; roles?: string[] };
 const fa = (n: number | string) => String(n).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
@@ -88,7 +88,7 @@ const TABS: [string, string][] = [["info", "اطلاعات کلاس"], ["people"
 /** کلاس‌ها: the one area for everything about a class. List of class cards (teacher: own, admin: all; one class opens directly); inside a class the sub-tabs اطلاعات کلاس / قرآن‌آموزان / آزمون و نمرات / گزارش. Admin also keeps «برنامه‌ی من». */
 export function ClassSheets({ user, classes, onChanged }: { user: User; classes: Cls[]; onChanged?: () => void }) {
   const [cards, setCards] = useState<any[] | null>(null), [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
-  const [name, setName] = useState(""), [pos, setPos] = useState(""), [kind, setKind] = useState(""), [lv, setLv] = useState(""), [st, setSt] = useState(""), [mine, setMine] = useState(false);
+  const [name, setName] = useState(""), [pos, setPos] = useState(""), [kind, setKind] = useState(""), [lv, setLv] = useState(""), [st, setSt] = useState("");
   const segs = useNavSegs(), open = segs[0] === "classes" ? segs[1] || "" : "", sub = TABS.some(t => t[0] === segs[2]) ? segs[2] : TABS[0][0];
   const setOpen = (id: string, replace?: boolean) => navTo(["classes", id], replace ? "replace" : "push"), setSub = (k: string) => navTo(["classes", open, k], "push");
   const auto = useRef(true);
@@ -97,9 +97,6 @@ export function ClassSheets({ user, classes, onChanged }: { user: User; classes:
   const refresh = () => call("GET", "/api/class-sheet").then(x => setCards(x.classes)).catch(() => {});
   useEffect(() => { void run(load); }, []);
   const isAdmin = hasRole(user, "admin"), isTchr = hasRole(user, "teacher");
-  // «برنامه‌ی من» switch for admins; a person who is also a قرآن‌آموز gets the «برنامه» tab in the bottom bar instead
-  const seg = isAdmin && !hasRole(user, "memorizer") && !open && <div className="m-seg"><button className={!mine ? "on" : ""} onClick={() => setMine(false)}>کلاس‌ها</button><button className={mine ? "on" : ""} onClick={() => setMine(true)}>برنامه‌ی من</button></div>;
-  if (isAdmin && !hasRole(user, "memorizer") && mine && !open) return <section className="m-plan">{seg}<LearnerPlan /></section>;
   const card = cards?.find(c => c.id === open);
   const labels = new Map<string, string>(); if (cards) displayClassNames(cards.map(c => c.name)).forEach((l, i) => labels.set(cards[i].id, l));   // display only; disambiguates names that look the same once «کلاس/گروه» is dropped
   if (open) {
@@ -122,7 +119,6 @@ export function ClassSheets({ user, classes, onChanged }: { user: User; classes:
   }
   const shown = (cards || []).filter(c => matchesLS({ level: c.level, step: c.step }, lv, st));
   return <section className="panel">
-    {seg}
     <h2>کلاس‌ها</h2>
     {isTchr && <div className="report-form">
       <h3>کلاس جدید</h3>
