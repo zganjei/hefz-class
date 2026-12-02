@@ -26,10 +26,10 @@ const weekLine = (c: any) => c.hasProgram
   ? "جایگاه: " + (c.currentWeek ? "هفتهٔ " + fa(c.currentWeek.week_number) + " · " + c.currentWeek.title : c.status === "ended" ? "برنامه تمام شده" : "هنوز شروع نشده") + " · برنامه: " + c.program
   : "جایگاه (دستی): " + (c.positionNote || "ثبت نشده");
 
-const KIND_LABEL: Record<string, string> = { online: "آنلاین", onsite: "حضوری" };
-const KIND_GROUPS: [string, string][] = [["online", "آنلاین"], ["onsite", "حضوری"], ["", "تعیین‌نشده"]];
+const KIND_LABEL: Record<string, string> = { online: "آنلاین", onsite: "آفلاین" };
+const KIND_GROUPS: [string, string][] = [["online", "آنلاین"], ["onsite", "آفلاین"], ["", "تعیین‌نشده"]];
 const KindTag = ({ kind }: { kind?: string }) => kind && KIND_LABEL[kind] ? <small className="adm-badge" style={{ marginInlineStart: 8 }}>{KIND_LABEL[kind]}</small> : null;
-const KindSelect = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => <label>نوع کلاس (اختیاری)<select value={value} onChange={e => onChange(e.target.value)}><option value="">تعیین‌نشده</option><option value="online">آنلاین</option><option value="onsite">حضوری</option></select></label>;
+const KindSelect = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => <label>نوع کلاس (اختیاری)<select value={value} onChange={e => onChange(e.target.value)}><option value="">تعیین‌نشده</option><option value="online">آنلاین</option><option value="onsite">آفلاین</option></select></label>;
 
 const DAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
 const dayTimeText = (c: { classDay?: string; classTime?: string }) => [c.classDay, c.classTime].filter(Boolean).join(" · ");
@@ -88,7 +88,7 @@ const TABS: [string, string][] = [["info", "اطلاعات کلاس"], ["people"
 /** کلاس‌ها: the one area for everything about a class. List of class cards (teacher: own, admin: all; one class opens directly); inside a class the sub-tabs اطلاعات کلاس / قرآن‌آموزان / آزمون و نمرات / گزارش. Admin also keeps «برنامه‌ی من». */
 export function ClassSheets({ user, classes, onChanged }: { user: User; classes: Cls[]; onChanged?: () => void }) {
   const [cards, setCards] = useState<any[] | null>(null), [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
-  const [name, setName] = useState(""), [pos, setPos] = useState(""), [kind, setKind] = useState(""), [lv, setLv] = useState(""), [st, setSt] = useState("");
+  const [name, setName] = useState(""), [pos, setPos] = useState(""), [kind, setKind] = useState(""), [lv, setLv] = useState(""), [st, setSt] = useState(""), [kt, setKt] = useState("online");
   const segs = useNavSegs(), open = segs[0] === "classes" ? segs[1] || "" : "", sub = TABS.some(t => t[0] === segs[2]) ? segs[2] : TABS[0][0];
   const setOpen = (id: string, replace?: boolean) => navTo(["classes", id], replace ? "replace" : "push"), setSub = (k: string) => navTo(["classes", open, k], "push");
   const auto = useRef(true);
@@ -129,13 +129,15 @@ export function ClassSheets({ user, classes, onChanged }: { user: User; classes:
     </div>}
     {!cards && !msg && <p className="empty-state">در حال بارگذاری…</p>}
     {cards && <LevelStepFilter classes={cards} level={lv} step={st} setLevel={setLv} setStep={setSt} />}
-    {KIND_GROUPS.map(([k, title]) => { const g = shown.filter(c => (c.classKind || "") === k); return g.length ? <div key={k || "none"}><h3 className="sheet-h">{title}</h3>
+    {cards && !!cards.length && <div className="m-seg" role="tablist" aria-label="نوع دوره">{KIND_GROUPS.filter(([k]) => k || shown.some(c => !c.classKind)).map(([k, title]) => <button key={k || "none"} role="tab" aria-selected={kt === k} className={kt === k ? "on" : ""} onClick={() => setKt(k)}>{title} ({fa(shown.filter(c => (c.classKind || "") === k).length)})</button>)}</div>}
+    {KIND_GROUPS.filter(([k]) => k === kt).map(([k, title]) => { const g = shown.filter(c => (c.classKind || "") === k); return g.length ? <div key={k || "none"}><h3 className="sheet-h">{title}</h3>
     {g.map(c => <div role="button" tabIndex={0} className="sheet-card cls" key={c.id} onClick={() => setOpen(c.id)} onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setOpen(c.id); } }}>
       <b>{labels.get(c.id) ?? displayClassName(c.name)}<KindTag kind={c.classKind} /></b>
       <LevelStepChips level={c.level} step={c.step} />
       <span className="cls-info">{[fa(c.activeCount) + " قرآن‌آموز فعال", c.hasProgram ? "جایگاه: " + (c.currentWeek ? "هفتهٔ " + fa(c.currentWeek.week_number) : c.status === "ended" ? "برنامه تمام شده" : "هنوز شروع نشده") : "جایگاه (دستی): " + (c.positionNote || "ثبت نشده"), dayTimeText(c), c.teacher && isAdmin ? "استاد: " + displayTeacherName(c.teacher) : ""].filter(Boolean).join(" · ")}</span>
     </div>)}</div> : null; })}
     {cards && !cards.length && <p className="empty-state">هنوز کلاسی ایجاد یا به شما اختصاص داده نشده است.</p>}
+    {cards && !!shown.length && !shown.some(c => (c.classKind || "") === kt) && <p className="empty-state">در این بخش هنوز کلاسی نیست.</p>}
     {cards && !!cards.length && !shown.length && <p className="empty-state">کلاسی با این سطح و گام نیست.</p>}
     <Notice msg={msg} />
   </section>;
