@@ -5,6 +5,7 @@ import { LevelStepEditor, LevelStepChips, LevelStepFilter, matchesLS } from "./l
 import { Exams } from "./exams";
 import { ClassReports } from "./class-reports";
 import { ClassChat } from "./class-chat";
+import { OnlineTable } from "./online-table";
 import { searchNorm, displayTeacherName, displayClassName, displayClassNames } from "../lib/teacher-name";
 
 import { hasRole } from "../lib/roles";
@@ -88,7 +89,7 @@ const TABS: [string, string][] = [["info", "اطلاعات کلاس"], ["people"
 /** کلاس‌ها: the one area for everything about a class. List of class cards (teacher: own, admin: all; one class opens directly); inside a class the sub-tabs اطلاعات کلاس / قرآن‌آموزان / آزمون و نمرات / گزارش. Admin also keeps «برنامه‌ی من». */
 export function ClassSheets({ user, classes, onChanged }: { user: User; classes: Cls[]; onChanged?: () => void }) {
   const [cards, setCards] = useState<any[] | null>(null), [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
-  const [name, setName] = useState(""), [pos, setPos] = useState(""), [kind, setKind] = useState(""), [lv, setLv] = useState(""), [st, setSt] = useState(""), [kt, setKt] = useState("online");
+  const [name, setName] = useState(""), [pos, setPos] = useState(""), [kind, setKind] = useState(""), [lv, setLv] = useState(""), [st, setSt] = useState(""), [kt, setKt] = useState("online"), [tbl, setTbl] = useState(false);
   const segs = useNavSegs(), open = segs[0] === "classes" ? segs[1] || "" : "", sub = TABS.some(t => t[0] === segs[2]) ? segs[2] : TABS[0][0];
   const setOpen = (id: string, replace?: boolean) => navTo(["classes", id], replace ? "replace" : "push"), setSub = (k: string) => navTo(["classes", open, k], "push");
   const auto = useRef(true);
@@ -130,7 +131,9 @@ export function ClassSheets({ user, classes, onChanged }: { user: User; classes:
     {!cards && !msg && <p className="empty-state">در حال بارگذاری…</p>}
     {cards && <LevelStepFilter classes={cards} level={lv} step={st} setLevel={setLv} setStep={setSt} />}
     {cards && !!cards.length && <div className="m-seg" role="tablist" aria-label="نوع دوره">{KIND_GROUPS.filter(([k]) => k || shown.some(c => !c.classKind)).map(([k, title]) => <button key={k || "none"} role="tab" aria-selected={kt === k} className={kt === k ? "on" : ""} onClick={() => setKt(k)}>{title} ({fa(shown.filter(c => (c.classKind || "") === k).length)})</button>)}</div>}
-    {KIND_GROUPS.filter(([k]) => k === kt).map(([k, title]) => { const g = shown.filter(c => (c.classKind || "") === k); return g.length ? <div key={k || "none"}><h3 className="sheet-h">{title}</h3>
+    {cards && kt === "online" && shown.some(c => c.classKind === "online") && <button className="secondary-action" onClick={() => setTbl(t => !t)}>{tbl ? "نمایش کارت‌ها" : "نمایش جدول (نام کلاس، سال ورود، قرآن‌آموزان، نمرات)"}</button>}
+    {tbl && kt === "online" && <OnlineTable classes={shown.filter(c => c.classKind === "online")} />}
+    {KIND_GROUPS.filter(([k]) => k === kt && !(tbl && kt === "online")).map(([k, title]) => { const g = shown.filter(c => (c.classKind || "") === k); return g.length ? <div key={k || "none"}><h3 className="sheet-h">{title}</h3>
     {g.map(c => <div role="button" tabIndex={0} className="sheet-card cls" key={c.id} onClick={() => setOpen(c.id)} onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setOpen(c.id); } }}>
       <b>{labels.get(c.id) ?? displayClassName(c.name)}<KindTag kind={c.classKind} /></b>
       <LevelStepChips level={c.level} step={c.step} />
