@@ -32,8 +32,7 @@ export function LevelStepEditor({ level, step, busy, onSave }: { level: string; 
 
 /** Two small selects that narrow a list of classes by سطح / گام. Shows nothing until at least one class has a value. */
 export function LevelStepFilter({ classes, level, step, setLevel, setStep }: { classes: LS[]; level: string; step: string; setLevel: (v: string) => void; setStep: (v: string) => void }) {
-  const vals = classes.map(lsOf), levels = Array.from(new Set(vals.map(v => v.level).filter(Boolean))), steps = Array.from(new Set(vals.map(v => v.step).filter(Boolean)));
-  if (!levels.length && !steps.length) return null;
+  const vals = classes.map(lsOf), levels = Array.from(new Set([...LEVELS, ...vals.map(v => v.level).filter(Boolean)])), steps = Array.from(new Set([...STEPS, ...vals.map(v => v.step).filter(Boolean)]));   // گام اول … پنجم always listed separately, plus any custom value in use
   return <div className="pm-chips">
     {levels.length > 0 && <label className="adm-hint">سطح<select value={level} onChange={e => setLevel(e.target.value)}><option value="">همه‌ی سطح‌ها</option>{levels.map(v => <option key={v}>{v}</option>)}</select></label>}
     {steps.length > 0 && <label className="adm-hint">گام<select value={step} onChange={e => setStep(e.target.value)}><option value="">همه‌ی گام‌ها</option>{steps.map(v => <option key={v}>{v}</option>)}</select></label>}
