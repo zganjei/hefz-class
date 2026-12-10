@@ -139,3 +139,7 @@
 .mv .pl span.w{position:relative;z-index:1;line-height:1;display:inline-block}
 .mv .pl .hb{position:absolute;top:8%;bottom:8%;background:rgba(120,200,150,.18);border-radius:9px;z-index:0;pointer-events:none}
 .mv .pmsg{padding:30px 14px;text-align:center;color:var(--mute);font-size:14px;line-height:2}
+/* the site-wide ".m-app button" rule (green, 48px high, 18px side padding) was swallowing the day buttons */
+.hp .days button.d{min-height:0!important;padding:7px 0 6px!important;background:var(--cream)!important;color:var(--ink)!important;border:1.5px solid transparent!important;border-radius:14px!important;font-size:inherit!important}
+.hp .days button.d.sel{background:var(--emerald)!important;color:#fff!important;border-color:var(--gold)!important}
+.hp .week button.nav{min-height:0!important;padding:0!important;width:30px!important;height:30px!important;background:var(--cream)!important;color:var(--emerald)!important;border-radius:50%!important}
