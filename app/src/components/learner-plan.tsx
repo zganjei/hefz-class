@@ -27,8 +27,8 @@ type Level = { index: number; name: string; from: number; next: { name: string; 
 type Data = {
   today: string;
   videos?: VideoView[]; program?: { id: string; name: string } | null; week: { week_number: number; title: string } | null;
-  day: { index: number; name: string; date: string; jdate: string; kind: string; isToday: boolean; future: boolean; prev: string | null; next: string | null } | null;
-  items: Item[]; strip: { index: number; date: string; need: number; done: number }[];
+  day: { index: number; name: string; date: string; jdate: string; kind: string; isClassDay: boolean; isToday: boolean; future: boolean; prev: string | null; next: string | null } | null;
+  items: Item[]; strip: { index: number; date: string; classDay: boolean; need: number; done: number }[];
   stats: { xp: number; streak: number; fullDays: number; badges: string[]; level: Level; memorizedDays: number; memorizeDays: number; weekMemorized: number; weekMemorize: number };
 };
 const I = ({ n }: { n: string }) => <svg className="i3d"><use href={`#i-${n}`} /></svg>;
@@ -127,17 +127,17 @@ export function LearnerPlan() {
       <section className="card"><div className="week">
         <button type="button" className="nav" aria-label="هفته‌ی بعد" disabled={!weekDate0} onClick={() => weekDate0 && move(addDays(weekDate0, 7))}>›</button>
         <div className="days">{strip.map(s => { const cls = ["d", s.date === day.date ? "sel" : "", s.date === data.today ? "today" : "", s.need && s.done === s.need ? "full" : s.done ? "part" : ""].join(" ");
-          return <button type="button" key={s.date} className={cls} onClick={() => move(s.date)}><b>{WD[s.index]}</b><span>{fa(+s.date.slice(8))}</span><em /></button>; })}</div>
+          return <button type="button" key={s.date} className={cls} onClick={() => move(s.date)}><b>{WD[s.index]}{s.classDay ? " ●" : ""}</b><span>{fa(+s.date.slice(8))}</span><em /></button>; })}</div>
         <button type="button" className="nav" aria-label="هفته‌ی قبل" disabled={!weekDate0} onClick={() => weekDate0 && move(addDays(weekDate0, -7))}>‹</button>
       </div></section>
 
       <section className="card">
         <div className="dayhead"><div className="ring"><svg width="76" height="76"><circle cx="38" cy="38" r="32" fill="none" stroke="#e8e2cf" strokeWidth="7" /><circle cx="38" cy="38" r="32" fill="none" stroke={pct === 1 ? "#2e9e6f" : "#d9b45a"} strokeWidth="7" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} style={{ transition: ".6s" }} /></svg><b>{fa(doneN)}/{fa(items.length)}</b></div>
-          <div><h3>{day.isToday ? "برنامه‌ی امروز" : day.future ? "برنامه‌ی روز آینده" : "برنامه‌ی روز گذشته"}</h3><p>{day.name} {day.jdate}</p>
+          <div><h3>{day.isToday ? "برنامه‌ی امروز" : day.future ? "برنامه‌ی روز آینده" : "برنامه‌ی روز گذشته"}</h3><p>{day.name} {day.jdate}{day.isClassDay && <span className="tag" style={{ marginInlineStart: 8 }}>روز کلاس</span>}</p>
             <button type="button" className="btn alt" disabled={day.isToday} onClick={() => setDate(null)}>امروز</button></div></div>
         {day.future && <div className="empty">این روز هنوز نرسیده است؛ فقط می‌توانید برنامه را ببینید.</div>}
         {!!data.videos?.length && <VideoList videos={data.videos} onToggle={v => void watch(v)} compact />}
-        {!items.some(i => i.key === "memorize") && <div className="task"><div className="th"><div className="ic"><I n="sprout" /></div><div><strong>امروز حفظ جدید ندارید</strong><small>{day.kind === "class" ? "روز کلاس" : "روز مرور"}</small></div></div></div>}
+        {!items.some(i => i.key === "memorize") && <div className="task"><div className="th"><div className="ic"><I n="sprout" /></div><div><strong>امروز حفظ جدید ندارید</strong><small>{day.isClassDay || day.kind === "class" ? "روز کلاس" : "روز مرور"}</small></div></div></div>}
         {items.map(it => {
           const q = it.key === "memorize" && it.ranges[0] ? qinfo(it.ranges[0]) : null;
           return <div key={it.key} className={"task" + (it.done ? " done" : "")}>

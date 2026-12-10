@@ -25,4 +25,7 @@ test("range spellings from the workbooks", () => {
   expect(normalizeRange("آیات 1 تا 7حجرات")).toBe("آیات ۱ تا ۷ سوره حجرات");
   expect(normalizeRange("آیه 1و2 الفتح")).toBe("آیات ۱ و ۲ سوره فتح");
   expect(normalizeRange("سوره الأنفال آیات 3 تا 5")).toBe("آیات ۳ تا ۵ سوره انفال");
+  expect(normalizeRange("سوره آل عمران آیات 38 تا 39")).toBe("آیات ۳۸ تا ۳۹ سوره عمران");
+  expect(normalizeRange("آیات 28 تا 37 آل عمران")).toBe("آیات ۲۸ تا ۳۷ سوره عمران");
+  expect(normalizeRange("آیه 5 سوره التوبة")).toBe("آیه ۵ سوره توبه");
 });

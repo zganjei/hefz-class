@@ -25,3 +25,15 @@ test("future days and ticks on tasks a day does not need score nothing", () => {
   expect(computeStats(weeks, new Set(["1:2:listen"]), "2026-12-07", add).xp).toBe(0);   // listen on a no-new day scores nothing
   expect(computeStats(weeks, new Set(), "2026-12-06", add).streak).toBe(0);
 });
+
+import { isClassDay } from "./plan.server";
+test("class day is read per class from its free-text setting", () => {
+  expect(isClassDay("یکشنبه", 1)).toBe(true);
+  expect(isClassDay("یکشنبه", 0)).toBe(false);   // «شنبه» inside «یکشنبه» is not Saturday
+  expect(isClassDay("شنبه و دوشنبه", 0)).toBe(true);
+  expect(isClassDay("شنبه و دوشنبه", 2)).toBe(true);
+  expect(isClassDay("سه شنبه", 3)).toBe(true);
+  expect(isClassDay("پنج‌شنبه", 0)).toBe(false);
+  expect(isClassDay("", 1)).toBe(false);
+  expect(isClassDay(null, 1)).toBe(false);
+});

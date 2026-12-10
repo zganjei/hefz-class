@@ -15,7 +15,7 @@ const dayKey = (s: string) => cellText(s).replace(/[\s‌]/g, "");
 const SURAH_ALIAS: Record<string, string> = { "الفتح": "فتح", "الأحزاب": "احزاب", "الاحزاب": "احزاب", "الأنفال": "انفال", "الانفال": "انفال", "الحجرات": "حجرات", "الجمعة": "جمعه", "الجمعه": "جمعه", "الصف": "صف", "الحشر": "حشر", "المنافقون": "منافقون", "الممتحنة": "ممتحنه", "الممتحنه": "ممتحنه", "التوبة": "توبه", "التوبه": "توبه" };
 /** Normalises one Quran range to the form the app resolves: "آیه ۱ سوره فتح", "آیات ۱ تا ۹ سوره فتح", "سوره فتح". */
 export function normalizeRange(raw: string): string {
-  let s = toLatin(cellText(raw)).replace(/سور\s+ه/g, "سوره").replace(/ا\s*ل\s*(?=عمران)/g, "ال");
+  let s = toLatin(cellText(raw)).replace(/سور\s+ه/g, "سوره").replace(/(?:ا\s*ل\s*)?(?:آل|ال)\s*عمران/g, "عمران");   // one token, as the app resolves it
   s = s.replace(/(\d)(?=[^\d\s])/g, "$1 ").replace(/(\d)\s*(تا|و)\s*(\d)/g, "$1 $2 $3").replace(/\s+/g, " ").trim();   // "7حجرات" -> "7 حجرات"
   s = s.replace(/سو\s*ر?\s*ه/g, "سوره").replace(/(آیه|آیات)\s*(\d)/g, "$1 $2");   // typos: "سوه", "سو ره", "آیه۶"
   s = s.replace(/^((?:آیه|آیات)\s+\d+(?:\s+(?:تا|و)\s+\d+)?)\s+(?!سوره)(\S+)$/, "$1 سوره $2");   // "آیات 1 تا 8 صف" -> add the missing "سوره"
