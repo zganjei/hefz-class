@@ -42,7 +42,7 @@ function confetti() {
 
 /** Plays the verses one after another, each repeated `rep` times (hefz-app playList/next/stop). */
 function AudioQueue({ info }: { info: AudioInfo }) {
-  const [playing, setPlaying] = useState<number | null>(null), [rep, setRep] = useState(() => Number(localStorage.getItem("rep") || 1) || 1), [err, setErr] = useState("");
+  const [playing, setPlaying] = useState<number | null>(null), [rep, setRep] = useState(() => [1, 3].includes(Number(localStorage.getItem("rep"))) ? Number(localStorage.getItem("rep")) : 1), [err, setErr] = useState("");
   const au = useRef<HTMLAudioElement | null>(null), queue = useRef<{ n: number; url: string }[]>([]);
   const stop = useCallback(() => { au.current?.pause(); queue.current = []; setPlaying(null); }, []);
   useEffect(() => stop, [stop]);
@@ -55,7 +55,7 @@ function AudioQueue({ info }: { info: AudioInfo }) {
   return <div>
     <div className="row"><button type="button" className="btn" onClick={() => playing ? stop() : play()}>{playing ? "⏹ توقف" : "▶ پخش"}</button>
       <span style={{ fontSize: 13, color: "var(--mute)" }}>تکرار:</span>
-      {[1, 3, 5].map(n => <button type="button" key={n} className={"btn alt" + (rep === n ? " on" : "")} onClick={() => { setRep(n); localStorage.setItem("rep", String(n)); }}>{fa(n)}×</button>)}</div>
+      {[1, 3].map(n => <button type="button" key={n} className={"btn alt" + (rep === n ? " on" : "")} onClick={() => { setRep(n); localStorage.setItem("rep", String(n)); }}>{fa(n)}×</button>)}</div>
     {playing && <div className="lab">آیه‌ی {fa(playing)}</div>}
     {err && <div className="lab" role="alert">{err}</div>}
   </div>;
