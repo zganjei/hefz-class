@@ -33,7 +33,7 @@ type Data = {
 };
 const I = ({ n }: { n: string }) => <svg className="i3d"><use href={`#i-${n}`} /></svg>;
 const ICON: Record<Task, string> = { memorize: "book", review: "cycle", listen: "head", translate: "trans" };
-const SUB: Record<Task, string> = { memorize: "حفظ جدید امروز", review: "مرور نزدیک و مرور سبد", listen: "صوت پرهیزگار", translate: "ترجمه‌ی بهرام‌پور" };
+const SUB: Record<Task, string> = { memorize: "حفظ جدید امروز", review: "", listen: "صوت پرهیزگار", translate: "ترجمه‌ی بهرام‌پور" };
 
 function confetti() {
   const c = ["#d9b45a", "#f1d98f", "#2e9e6f", "#bfe3d6", "#fff"];
@@ -141,7 +141,7 @@ export function LearnerPlan() {
         {items.map(it => {
           const q = it.key === "memorize" && it.ranges[0] ? qinfo(it.ranges[0]) : null;
           return <div key={it.key} className={"task" + (it.done ? " done" : "")}>
-            <div className="th"><div className="ic"><I n={ICON[it.key]} /></div><div><strong>{TASK_LABELS[it.key]}</strong><small>{it.key === "review" ? SUB.review : (it.ranges[0] ? fa(it.ranges[0]) : SUB[it.key])}</small></div>
+            <div className="th"><div className="ic"><I n={ICON[it.key]} /></div><div><strong>{TASK_LABELS[it.key]}</strong>{it.key !== "review" && <small>{it.ranges[0] ? fa(it.ranges[0]) : SUB[it.key]}</small>}</div>
               <button type="button" className="tick" aria-label={TASK_LABELS[it.key]} aria-pressed={it.done} disabled={day.future} onClick={() => void tick(it)}>✓</button></div>
             <div className="tb">
               {it.key === "memorize" && q && <div className="rv"><a href="#" className="pg" onClick={e => { e.preventDefault(); setViewer({ s: q.n, f: q.f, t: q.t }); }}>📖 صفحه‌ی مصحف</a>{it.links?.[0] && <a href={it.links[0]!} target="_blank" rel="noopener noreferrer">quran.com ↗</a>}</div>}
