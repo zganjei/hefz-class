@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * MIRRORS hefz-app index.html: PV, PAPI, chnames, pfont, pshow, popen and the a.pg click handler. Keep names and logic in sync.
  * Target: a verse range ({s,f,t}: opens the page of s:f and highlights f..t) or a plain page number ({p}).
  */
-export type MushafTarget = { s: number; f: number; t: number } | { p: number };
+export type MushafTarget = { s: number; f: number; t: number } | { p: number; rp: number[] };   // rp: every page number of the review item that was tapped (hefz-app PV.rp)
 const fa = (n: number | string) => String(n).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[+d]);
 const PAPI = "https://api.quran.com/api/v4";
 const BISMILLAH = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -25,14 +25,14 @@ function pfont(n: number) {
 
 export function MushafViewer({ target, onClose }: { target: MushafTarget | null; onClose: () => void }) {
   const [page, setPage] = useState(0), [html, setHtml] = useState(""), [msg, setMsg] = useState(""), body = useRef<HTMLDivElement>(null);
-  const hl = useRef({ s: 0, f: 0, t: 0 });
+  const hl = useRef<{ s: number; f: number; t: number; rp: number[] | null }>({ s: 0, f: 0, t: 0, rp: null });
   const pshow = useCallback(async (n0: number) => {
     const n = Math.max(1, Math.min(604, n0)); setPage(n); setHtml(""); setMsg("در حال بارگذاری صفحه…");
     try {
       const PV = hl.current;
       const [r, , CN] = await Promise.all([fetch(`${PAPI}/verses/by_page/${n}?words=true&word_fields=code_v1,line_number,page_number&mushaf=2&per_page=50`).then(x => x.json()), pfont(n), chnames()]);
       const lines: Record<number, string[]> = {};
-      r.verses.forEach((v: any) => { const [sn, vn] = v.verse_key.split(":").map(Number); const hi = sn == PV.s && vn >= PV.f && vn <= PV.t; v.words.forEach((w: any) => { (lines[w.line_number] = lines[w.line_number] || []).push(`<span class="w${hi ? " hi" : ""}">${w.code_v1}</span>`); }); });
+      r.verses.forEach((v: any) => { const [sn, vn] = v.verse_key.split(":").map(Number); const hi = (PV.rp && PV.rp.includes(n)) || sn == PV.s && vn >= PV.f && vn <= PV.t; v.words.forEach((w: any) => { (lines[w.line_number] = lines[w.line_number] || []).push(`<span class="w${hi ? " hi" : ""}">${w.code_v1}</span>`); }); });
       const sp: Record<number, string> = {};
       r.verses.forEach((v: any) => {
         const [sn, vn] = v.verse_key.split(":").map(Number); if (vn !== 1 || sn === 1 || sn === 9) return;
@@ -47,8 +47,8 @@ export function MushafViewer({ target, onClose }: { target: MushafTarget | null;
   }, []);
   useEffect(() => {   // popen(): a verse range resolves to its page first, a page number opens directly
     if (!target) return;
-    if ("p" in target) { hl.current = { s: 0, f: 0, t: 0 }; void pshow(target.p); return; }
-    hl.current = target; setHtml(""); setMsg("در حال بارگذاری صفحه…");
+    if ("p" in target) { hl.current = { s: 0, f: 0, t: 0, rp: target.rp }; void pshow(target.p); return; }
+    hl.current = { ...target, rp: null }; setHtml(""); setMsg("در حال بارگذاری صفحه…");
     fetch(`${PAPI}/verses/by_key/${target.s}:${target.f}?mushaf=2`).then(x => x.json()).then(r => pshow(r.verse.page_number)).catch(() => setMsg("بارگذاری نشد. اینترنت را بررسی کنید."));
   }, [target, pshow]);
   useEffect(() => {   // highlight boxes behind the target words, then scroll to them
@@ -61,10 +61,11 @@ export function MushafViewer({ target, onClose }: { target: MushafTarget | null;
     });
     b.querySelector(".hb")?.scrollIntoView({ block: "center" });
   }, [html]);
+  const rp = target && "p" in target ? target.rp : null;
   if (!target) return null;
   // قبلی on the right, بعدی on the left (RTL order, as in hefz-app)
   return <div className="mv"><div id="pgv" className="on" role="dialog" aria-label="صفحه‌ی مصحف" onClick={e => { if (e.target === e.currentTarget) onClose(); }}><div id="pgbox">
-    <div id="pgbar"><button type="button" onClick={() => void pshow(page - 1)}>▶ قبلی</button><b>{page ? "صفحه " + fa(page) : ""}</b><button type="button" onClick={() => void pshow(page + 1)}>بعدی ◀</button><button type="button" onClick={onClose} aria-label="بستن">✕</button></div>
+    <div id="pgbar"><button type="button" onClick={() => void pshow(page - 1)}>▶ قبلی</button><b>{page ? "صفحه " + fa(page) + (rp?.includes(page) ? " · مرور" : "") : ""}</b><button type="button" onClick={() => void pshow(page + 1)}>بعدی ◀</button><button type="button" onClick={onClose} aria-label="بستن">✕</button></div>
     {msg ? <div className="pmsg">{msg}</div> : <div id="pgbody" ref={body} dangerouslySetInnerHTML={{ __html: html }} />}
   </div></div></div>;
 }
@@ -82,7 +83,7 @@ export function ReviewItem({ text, onOpen }: { text: string; onOpen: (t: MushafT
   if (q) return <a href={`https://quran.com/${q.n}/${q.f}${q.t != q.f && q.t < 999 ? "-" + q.t : ""}`} className="pg" onClick={e => { e.preventDefault(); onOpen({ s: q.n, f: q.f, t: q.t }); }}>📖 {text}</a>;
   if (/صفحه|صفحات/.test(text)) {
     const parts = text.split(/([۰-۹]+)/);
-    return <span>📖 {parts.map((p, i) => /^[۰-۹]+$/.test(p) ? <a key={i} href="#" className="pg" onClick={e => { e.preventDefault(); onOpen({ p: +dg(p) }); }}>{p}</a> : p)}</span>;
+    return <span>📖 {parts.map((p, i) => /^[۰-۹]+$/.test(p) ? <a key={i} href="#" className="pg" onClick={e => { e.preventDefault(); onOpen({ p: +dg(p), rp: parts.filter(x => /^[۰-۹]+$/.test(x)).map(x => +dg(x)) }); }}>{p}</a> : p)}</span>;
   }
   return <span>{text}</span>;
 }
