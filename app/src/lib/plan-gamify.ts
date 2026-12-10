@@ -1,6 +1,6 @@
 // Pure rules for the learner's plan screen. MIRRORS hefz-app index.html (need / tasksOf / XP / LEVELS / BADGES / totals): keep names and logic in sync.
 // Tasks a day needs (hefz-app need()): «مرور» every day; «حفظ», «استماع», «ترجمه» only on a day with new verses.
-export const TASKS = ["memorize", "review", "listen", "translate"] as const;
+export const TASKS = ["memorize", "listen", "translate", "review"] as const;
 export type Task = (typeof TASKS)[number];
 export const TASK_LABELS: Record<Task, string> = { memorize: "حفظ", review: "مرور", listen: "استماع", translate: "ترجمه" };
 /** Stored under these names in the tick tables (their CHECK constraint predates «review»; «مرور» is kept as the old «مرور ده درس» item). */
