@@ -31,11 +31,12 @@
 .hp main{max-width:640px;margin:-46px auto 0;padding:0 14px;position:relative;z-index:2}
 .hp .card{background:var(--paper);border:1px solid var(--line);border-radius:22px;box-shadow:0 6px 22px rgba(10,53,50,.08);padding:16px;margin-bottom:14px}
 .hp .card h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px;color:var(--emerald)}
-.hp .week{display:flex;align-items:center;gap:6px}
-.hp .nav{border:0;background:var(--cream);width:34px;height:34px;border-radius:50%;font-size:18px;color:var(--emerald);cursor:pointer;flex:none}
-.hp .days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;flex:1}
+.hp .week{display:flex;align-items:center;gap:4px;min-width:0}
+.hp .nav{border:0;background:var(--cream);width:30px;height:30px;border-radius:50%;font-size:18px;color:var(--emerald);cursor:pointer;flex:none}
+.hp .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;flex:1;min-width:0}
 .hp .d{border:1.5px solid transparent;background:var(--cream);border-radius:14px;padding:7px 0 6px;text-align:center;cursor:pointer;font-family:inherit;color:var(--ink);position:relative}
-.hp .d b{display:block;font-size:12px}
+.hp .d{min-width:0;padding-inline:0;overflow:hidden}
+.hp .d b{display:block;font-size:12px;white-space:nowrap}
 .hp .d span{font-size:15px;font-weight:800;display:block}
 .hp .d em{display:block;width:7px;height:7px;border-radius:50%;margin:3px auto 0;background:#d4cdb7}
 .hp .d.full em{background:var(--ok)}
