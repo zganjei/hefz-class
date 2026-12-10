@@ -12,10 +12,11 @@ const cellText = (v: unknown) => (v === null || v === undefined ? "" : String(v)
 const isDash = (s: string) => !s || /^[-–—_.\s]+$/.test(s);
 const dayKey = (s: string) => cellText(s).replace(/[\s‌]/g, "");
 
+const SURAH_ALIAS: Record<string, string> = { "الفتح": "فتح", "الأحزاب": "احزاب", "الاحزاب": "احزاب", "الأنفال": "انفال", "الانفال": "انفال", "الحجرات": "حجرات", "الجمعة": "جمعه", "الجمعه": "جمعه", "الصف": "صف", "الحشر": "حشر", "المنافقون": "منافقون", "الممتحنة": "ممتحنه", "الممتحنه": "ممتحنه", "التوبة": "توبه", "التوبه": "توبه" };
 /** Normalises one Quran range to the form the app resolves: "آیه ۱ سوره فتح", "آیات ۱ تا ۹ سوره فتح", "سوره فتح". */
 export function normalizeRange(raw: string): string {
   let s = toLatin(cellText(raw)).replace(/سور\s+ه/g, "سوره").replace(/ا\s*ل\s*(?=عمران)/g, "ال");
-  s = s.replace(/(\d)\s*(تا|و)\s*(\d)/g, "$1 $2 $3").replace(/\s+/g, " ").trim();
+  s = s.replace(/(\d)(?=[^\d\s])/g, "$1 ").replace(/(\d)\s*(تا|و)\s*(\d)/g, "$1 $2 $3").replace(/\s+/g, " ").trim();   // "7حجرات" -> "7 حجرات"
   s = s.replace(/سو\s*ر?\s*ه/g, "سوره").replace(/(آیه|آیات)\s*(\d)/g, "$1 $2");   // typos: "سوه", "سو ره", "آیه۶"
   s = s.replace(/^((?:آیه|آیات)\s+\d+(?:\s+(?:تا|و)\s+\d+)?)\s+(?!سوره)(\S+)$/, "$1 سوره $2");   // "آیات 1 تا 8 صف" -> add the missing "سوره"
   s = s.replace(/(سوره\s+)(?:ممحمد|حمد|احزاز|تووبه)/, (_m, a) => a + ({ "ممحمد": "محمد", "حمد": "محمد", "احزاز": "احزاب", "تووبه": "توبه" } as Record<string, string>)[_m.slice(a.length)]);
@@ -23,6 +24,7 @@ export function normalizeRange(raw: string): string {
   const flipped = s.match(/^سوره\s+(\S+)\s+(?:آیه|آیات)\s+(\d+)(?:\s+(تا|و)\s+(\d+))?$/);   // "سوره فتح آیه 1" / "سوره فتح آیات 1 تا 3" -> "آیه 1 سوره فتح" / "آیات 1 تا 3 سوره فتح"
   if (flipped) s = flipped[3] ? `آیات ${flipped[2]} ${flipped[3]} ${flipped[4]} سوره ${flipped[1]}` : `آیه ${flipped[2]} سوره ${flipped[1]}`;
   if (/^آیه\s+\d+\s+(تا|و)\s+\d+/.test(s)) s = s.replace(/^آیه/, "آیات");
+  s = s.replace(/^(.*سوره\s+)(\S+)$/, (_m, a, n) => a + (SURAH_ALIAS[n] ?? n));   // workbook spellings -> the names the app resolves
   return toPersian(s);
 }
 const splitItems = (cell: string): string[] => {
@@ -31,12 +33,13 @@ const splitItems = (cell: string): string[] => {
 };
 
 function parseDay(cells: { n: string; r: string; b: string }): ProgramDay {
-  const n = cells.n, special = /آزمون|امتحان|بدون حفظ|تعطیل|مرور کلی|^کلاس$/.test(n);
+  const n = cells.n, special = /آزمون|امتحان|بدون حفظ|تعطیل|مرور کلی|تثبیت|^کلاس$/.test(n);
   let kind: ProgramDay["kind"] = "rest", nw: string | null = null;
   const review = splitItems(cells.r), basket = splitItems(cells.b);
   if (!isDash(n)) {
     if (special) {
       if (/تعطیل/.test(n)) kind = "rest";
+      else if (/تثبیت/.test(n)) { kind = "rest"; review.unshift(n); }   // "تثبیت و مرور محفوظات هفته": a revision day, nothing new
       else if (n === "کلاس") kind = "class";   // plain class day, nothing new to memorise
       else { kind = "class"; review.unshift(n); }
     } else { kind = "new"; nw = normalizeRange(n); }
@@ -59,13 +62,22 @@ export function parseProgramRows(rows: unknown[][]): ParseResult {
   // "هفته 1 - سوره … - گام 1", and the 7 day rows have EMPTY day/date cells (data in columns D-F), identified by position.
   type Wk = { title: string; days: (ProgramDay | null)[]; cols: [number, number, number]; positional: boolean; pos: number; extra: number };
   const weeks: Wk[] = [];
-  let cur: Wk | null = null, lastIdx = -1;
-  const start = (title: string) => { cur = { title, days: Array(7).fill(null), cols: [2, 3, 4], positional: false, pos: 0, extra: 0 }; weeks.push(cur); lastIdx = -1; };
+  let cur: Wk | null = null, lastIdx = -1, curNo = "", colsC: [number, number, number] = [4, 5, 6];
+  const start = (title: string) => { cur = { title, days: Array(7).fill(null), cols: [2, 3, 4], positional: false, pos: 0, extra: 0 }; weeks.push(cur); lastIdx = -1; curNo = ""; };
   const setCols = (c: Wk, cells: string[]) => cells.forEach((h, i) => { if (/سبد/.test(h)) c.cols[2] = i; else if (/ده\s*درس|مرور/.test(h)) c.cols[1] = i; else if (/حفظ/.test(h)) c.cols[0] = i; });
   for (const row of rows) {
     const cells = (row || []).map(cellText);
     const first = cells[0] || "";
     const idx = DAYS.indexOf(dayKey(first));
+    if (first === "شماره هفته" && dayKey(cells[2] || "") === "روزهفته") {   // layout C header: week number | surah | day | date | new | review | basket
+      const w = { cols: [4, 5, 6] as [number, number, number] }; setCols(w as unknown as Wk, cells); colsC = w.cols; continue;
+    }
+    if (/^هفته\s*[\d۰-۹]+$/.test(first) && DAYS.indexOf(dayKey(cells[2] || "")) >= 0) {   // layout C day row: "هفته 3 | surah | day | date | …"
+      const di = DAYS.indexOf(dayKey(cells[2])), wn = toLatin(first);
+      if (!cur || di <= lastIdx || (cur as Wk).days[di] || (curNo && curNo !== wn)) start("");
+      curNo = wn; (cur as unknown as Wk).days[di] = parseDay({ n: cells[colsC[0]] || "", r: cells[colsC[1]] || "", b: cells[colsC[2]] || "" }); lastIdx = di;
+      continue;
+    }
     const hasDayHdr = idx < 0 && cells.slice(1).some(h => h === "روز");
     if (hasDayHdr && /هفته/.test(first)) {   // layout B table-header row
       { const w = cur as Wk | null; if (!w || w.days.some(Boolean) || w.positional) start(cleanTitle(first)); }   // no title row before it, or the previous week already has data

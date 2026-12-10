@@ -3,9 +3,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { bindings } from "../../lib/bindings.server";
 import { currentUser, jsonError } from "../../lib/auth.server";
 import { canManageClass } from "../../lib/access.server";
-import { defaultClassWeek, expandWeek, stockholmToday, addDays, dayIndexOf, itemRanges, jalaliLabel, isIsoDate, locateDay, DAY_NAMES, DAILY_ITEMS, ITEM_LABELS, type DailyItem, type PlanDay } from "../../lib/plan.server";
+import { defaultClassWeek, expandWeek, stockholmToday, addDays, dayIndexOf, jalaliLabel, isIsoDate, locateDay, DAY_NAMES, DAILY_ITEMS, type DailyItem, type PlanDay } from "../../lib/plan.server";
 import { programForClass, programForUser, type ClassProgram } from "../../lib/program.server";
-import { resolveRange, quranComUrl, tadabburFor, audioFor, translationFor } from "../../lib/quran.server";
+import { resolveRange, quranComUrl, audioFor, translationFor } from "../../lib/quran.server";
+import { TASKS, STORED, TASK_LABELS, tickKey, needOf, neededTasks, computeStats, dayCount, type Task } from "../../lib/plan-gamify";
 import { hasRoleSql } from "../../lib/roles";
 import { videosForWeeks, seenCounts } from "../../lib/video.server";
 
@@ -15,6 +16,19 @@ type WeekRow = { week_number: number; title: string; mushaf_page: number | null;
 const WEEK_SQL = "SELECT week_number,title,mushaf_page,mushaf_page2,start_date::text AS start_date,days FROM hefz_plan_weeks";
 const isOpen = (w: { start_date: string | null }, today: string) => !w.start_date || w.start_date <= today;
 const newDays = (w: { days: PlanDay[] }) => w.days.map((d, i) => (d.kind === "new" ? i : -1)).filter(i => i >= 0);
+const newDaysOf = (w: { days: PlanDay[] }) => w.days.map((d, i) => (d.new ? i : -1)).filter(i => i >= 0);
+type Prog = ClassProgram | null;
+/** All of a learner's ticks as "week:day:task" keys (program ticks, or the global track plus the weekly «حفظ» ticks). */
+async function userTicks(DB: any, userId: string, prog: Prog): Promise<Set<string>> {
+ const out = new Set<string>(), add = (rows: any[], wk: string) => { for (const r of rows || []) { const k = tickKey(r[wk], r.day_index, r.item); if (k) out.add(k); } };
+ if (prog) add((await DB.prepare("SELECT week_index,day_index,item FROM hefz_program_ticks WHERE user_id=? AND program_id=?").bind(userId, prog.programId).all()).results, "week_index");
+ else {
+  add((await DB.prepare("SELECT week_number,day_index,item FROM hefz_daily_ticks WHERE user_id=? AND track=?").bind(userId, TRACK).all()).results, "week_number");
+  add(((await DB.prepare("SELECT week_number,day_index FROM hefz_plan_progress WHERE user_id=?").bind(userId).all()).results || []).map((r: any) => ({ ...r, item: "memorize" })), "week_number");
+ }
+ return out;
+}
+const storedOf = (item: string): string | null => (TASKS as readonly string[]).includes(item) ? STORED[item as Task] : (DAILY_ITEMS as readonly string[]).includes(item) ? item : null;
 
 export const Route = createFileRoute("/api/plan")({ server: { handlers: {
  GET: async ({ request }) => {
@@ -45,15 +59,19 @@ export const Route = createFileRoute("/api/plan")({ server: { handlers: {
    const date = addDays(week.start_date!, idx);
    const prev = addDays(date, -1), next = addDays(date, 1);
    const day = week.days[idx];
-   const ticks = (prog
-    ? (await DB.prepare("SELECT item FROM hefz_program_ticks WHERE user_id=? AND program_id=? AND week_index=? AND day_index=?").bind(user.id, prog.programId, week.week_number, idx).all<{ item: string }>()).results
-    : (await DB.prepare("SELECT item FROM hefz_daily_ticks WHERE user_id=? AND track=? AND week_number=? AND day_index=?").bind(user.id, TRACK, week.week_number, idx).all<{ item: string }>()).results) || [];
-   const weekly = prog ? null : await DB.prepare("SELECT 1 AS x FROM hefz_plan_progress WHERE user_id=? AND week_number=? AND day_index=?").bind(user.id, week.week_number, idx).first<{ x: number }>();
-   const done = new Set(ticks.map(t => t.item)); if (weekly) done.add("memorize");
+   const ticks = await userTicks(DB, user.id, prog);
+   const wi = all.findIndex(w => w.week_number === week.week_number), need = needOf(all, wi, idx);
    const wVideos = prog ? (await videosForWeeks(DB, prog.programId, [week.week_number], user.id)).get(week.week_number) ?? [] : [];   // the week is open (openDated), so its videos are visible
+   const stats = computeStats(all, ticks, today, addDays);
+   const strip = week.days.map((_, i) => ({ index: i, name: DAY_NAMES[i], date: addDays(week.start_date!, i), ...dayCount(all, wi, i, ticks) }));
+   const newDays = newDaysOf(week), newAll = all.flatMap(w => w.start_date && w.start_date <= today ? newDaysOf(w).map(i => `${w.week_number}:${i}:memorize`) : []);
+   const items = neededTasks(need).map(key => {
+    const ranges = key === "review" ? [...day.review, ...day.basket] : day.new ? [day.new] : [];
+    return { key, label: TASK_LABELS[key], ranges, review: key === "review" ? day.review : undefined, basket: key === "review" ? day.basket : undefined, done: ticks.has(`${week.week_number}:${idx}:${key}`),
+     ...(key === "memorize" ? { links: ranges.map(quranComUrl) } : {}), ...(key === "listen" ? { audio: ranges.map(audioFor) } : {}), ...(key === "translate" ? { translation: ranges.map(translationFor) } : {}) };
+   });
    return Response.json({ track: TRACK, program: progInfo, videos: wVideos, today, week: { week_number: week.week_number, title: week.title }, day: { index: idx, name: DAY_NAMES[idx], date, jdate: jalaliLabel(date), kind: day.kind, isToday: date === today, future: date > today, prev: locateDay(openDated, prev) ? prev : null, next: locateDay(openDated, next) ? next : null },
-    items: DAILY_ITEMS.map(key => { const ranges = itemRanges(key, day); return { key, label: ITEM_LABELS[key], ranges, done: done.has(key),
-     ...(key === "memorize" ? { links: ranges.map(quranComUrl) } : {}), ...(key === "listen" ? { audio: ranges.map(audioFor) } : {}), ...(key === "translate" ? { translation: ranges.map(translationFor) } : {}), ...(key === "tadabbur" ? { tadabbur: ranges.map(tadabburFor) } : {}) }; }) });
+    items, strip, stats: { ...stats, memorizedDays: newAll.filter(k => ticks.has(k)).length, memorizeDays: newAll.length, weekMemorized: newDays.filter(i => ticks.has(`${week.week_number}:${i}:memorize`)).length, weekMemorize: newDays.length } });
   }
 
   if (classId && url.searchParams.get("roster")) {   // class roster for the class's own teachers and admins (contains national IDs: never log)
@@ -101,13 +119,23 @@ export const Route = createFileRoute("/api/plan")({ server: { handlers: {
     ? (await DB.prepare("SELECT t.user_id,COUNT(*) AS n FROM hefz_program_ticks t JOIN class_members m ON m.user_id=t.user_id AND m.class_id=? WHERE t.program_id=? AND t.item='memorize' GROUP BY t.user_id").bind(classId, prog.programId).all<{ user_id: string; n: number }>()).results
     : (await DB.prepare("SELECT p.user_id,COUNT(*) AS n FROM hefz_plan_progress p JOIN class_members m ON m.user_id=p.user_id AND m.class_id=? GROUP BY p.user_id").bind(classId).all<{ user_id: string; n: number }>()).results) || [];
    const days = expandWeek(week, today, new Set());
+   const wi2 = all.findIndex(w => w.week_number === week.week_number), memberTicks = new Map<string, Set<string>>();
+   {  // every member's ticks as week:day:task keys, for level / points / per-day task counts
+    const rows = (prog
+     ? (await DB.prepare("SELECT t.user_id,t.week_index AS wk,t.day_index,t.item FROM hefz_program_ticks t JOIN class_members m ON m.user_id=t.user_id AND m.class_id=? WHERE t.program_id=?").bind(classId, prog.programId).all<any>()).results
+     : (await DB.prepare("SELECT t.user_id,t.week_number AS wk,t.day_index,t.item FROM hefz_daily_ticks t JOIN class_members m ON m.user_id=t.user_id AND m.class_id=? WHERE t.track=?").bind(classId, TRACK).all<any>()).results) || [];
+    for (const r of rows) { const k = tickKey(r.wk, r.day_index, r.item); if (k) { if (!memberTicks.has(r.user_id)) memberTicks.set(r.user_id, new Set()); memberTicks.get(r.user_id)!.add(k); } }
+   }
    const wv = prog ? (await videosForWeeks(DB, prog.programId, [week.week_number], null)).get(week.week_number) ?? [] : [];
    const seen = await seenCounts(DB, classId, wv.map(v => v.id));
    return Response.json({
     videos: wv.map(v => ({ ...v, seen: seen.get(v.id) ?? 0, total: members.length })),
     program: progInfo, positionNote: (await DB.prepare("SELECT position_note FROM classes WHERE id=?").bind(classId).first<any>())?.position_note || "", currentWeek: prog ? currentWeek : null, currentWeekTitle: prog ? all.find(w => w.week_number === currentWeek)?.title ?? null : null, week: { week_number: week.week_number, title: week.title, mushaf_page: week.mushaf_page, mushaf_page2: week.mushaf_page2, start_date: week.start_date, newDays: newDays(week), days: days.map(d => ({ index: d.index, name: d.name, jdate: d.jdate, kind: d.kind, new: d.new, future: d.future })) },
     weeks: all.filter(w => isOpen(w, today)).map(w => ({ week_number: w.week_number, title: w.title })),
-    members: members.map(m => ({ id: m.id, name: m.display_name, done: prog2.filter(p => p.user_id === m.id).map(p => p.day_index), lastTick: prog2.filter(p => p.user_id === m.id).map(p => p.done_at).sort().pop() || null, totalDone: Number(totals.find(t => t.user_id === m.id)?.n || 0) })),
+    members: members.map(m => { const mt = memberTicks.get(m.id) ?? new Set<string>(), st = computeStats(all, mt, today, addDays);
+     return { id: m.id, name: m.display_name, done: prog2.filter(p => p.user_id === m.id).map(p => p.day_index), lastTick: prog2.filter(p => p.user_id === m.id).map(p => p.done_at).sort().pop() || null, totalDone: Number(totals.find(t => t.user_id === m.id)?.n || 0),
+      level: st.level.name, levelNo: st.level.index + 1, xp: st.xp, streak: st.streak, fullDays: st.fullDays,
+      weekTasks: week.days.map((_, i) => dayCount(all, wi2, i, mt)) }; }),
    });
   }
 
@@ -130,8 +158,8 @@ export const Route = createFileRoute("/api/plan")({ server: { handlers: {
   const prog = await programForUser(DB, user.id);
   if ((body?.programId == null ? "" : String(body.programId)) !== (prog?.programId ?? "")) return jsonError("برنامهٔ کلاس شما تغییر کرده است؛ صفحه را تازه کنید.", 409);
   if (body && body.item !== undefined) {   // per-item tick on a day
-   const item = String(body.item) as DailyItem, wn = Number(body.weekNumber), di = Number(body.dayIndex), on = body.done !== false;
-   if (!DAILY_ITEMS.includes(item) || !Number.isInteger(wn) || !Number.isInteger(di) || di < 0 || di > 6) return jsonError("درخواست نامعتبر است.");
+   const item = storedOf(String(body.item)) as DailyItem, wn = Number(body.weekNumber), di = Number(body.dayIndex), on = body.done !== false;
+   if (!item || !Number.isInteger(wn) || !Number.isInteger(di) || di < 0 || di > 6) return jsonError("درخواست نامعتبر است.");
    if (prog) {
     const pw = prog.weeks.find(w => w.week_number === wn), now = stockholmToday();
     if (!pw || !isOpen(pw, now)) return jsonError("این هفته هنوز باز نشده است.", 403);
