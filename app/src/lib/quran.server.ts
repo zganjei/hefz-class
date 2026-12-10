@@ -4,7 +4,7 @@ import text from "./quran-uthmani.json";
 import notesData from "./tadabbur-notes.json";
 import bahrampour from "./bahrampour-fa.json";
 
-const SURAH: Record<string, string> = { "انفال": "8", "احزاب": "33", "محمد": "47", "فتح": "48", "حجرات": "49", "حشر": "59", "ممتحنه": "60", "صف": "61", "جمعه": "62", "منافقون": "63" };
+const SURAH: Record<string, string> = { "انفال": "8", "احزاب": "33", "محمد": "47", "فتح": "48", "حجرات": "49", "حشر": "59", "ممتحنه": "60", "صف": "61", "جمعه": "62", "منافقون": "63", "عمران": "3", "توبه": "9" };
 const en = (s: string) => s.replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
 const verses = text as Record<string, string[]>;
 export type VerseLine = { n: number; text: string };

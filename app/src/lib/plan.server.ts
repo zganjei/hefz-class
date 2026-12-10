@@ -25,6 +25,16 @@ export function jalaliLabel(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number); const j = g2j(y, m, d);
   return `${digits(j.jd)} ${MONTHS[j.jm - 1]}`;
 }
+/** Is `dayIndex` (0 = Saturday) one of the days named in the class's free-text «روز کلاس» (e.g. "یکشنبه", "شنبه و دوشنبه")? The class day is a per-class setting, never hardcoded. */
+export function isClassDay(classDay: string | null | undefined, dayIndex: number): boolean {
+  const norm = (x: string) => x.replace(/[\u200c\s]/g, "").replace(/ي/g, "ی");
+  const t = norm(classDay || ""), name = norm(DAY_NAMES[dayIndex] ?? "");
+  if (!t || !name) return false;
+  // "شنبه" is a suffix of "یکشنبه", "دوشنبه", ...: match it only when not preceded by a number prefix
+  const prefixed = ["یک", "دو", "سه", "چهار", "پنج"];
+  for (let i = t.indexOf(name); i >= 0; i = t.indexOf(name, i + 1)) { if (!(name === "شنبه" && prefixed.some(p => t.slice(0, i).endsWith(p)))) return true; }
+  return false;
+}
 export const DAILY_ITEMS = ["listen", "memorize", "translate", "tadabbur", "review10", "reviewAll"] as const;
 export type DailyItem = (typeof DAILY_ITEMS)[number];
 export const ITEM_LABELS: Record<DailyItem, string> = { listen: "استماع", memorize: "حفظ", translate: "ترجمه", tadabbur: "تدبر", review10: "مرور ده درس", reviewAll: "مرور سبد کل" };

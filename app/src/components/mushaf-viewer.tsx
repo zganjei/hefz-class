@@ -70,7 +70,7 @@ export function MushafViewer({ target, onClose }: { target: MushafTarget | null;
 }
 
 /** The tappable parts of a review/basket item (hefz-app rv() + qinfo()): a verse range -> viewer link; «صفحه N / صفحات N و M» -> one link per page number; anything else plain text. */
-const SURA: Record<string, number> = { "احزاب": 33, "انفال": 8, "جمعه": 62, "حجرات": 49, "حشر": 59, "صف": 61, "فتح": 48, "محمد": 47, "ممتحنه": 60, "منافقون": 63 };
+const SURA: Record<string, number> = { "احزاب": 33, "انفال": 8, "جمعه": 62, "حجرات": 49, "حشر": 59, "صف": 61, "فتح": 48, "محمد": 47, "ممتحنه": 60, "منافقون": 63, "عمران": 3, "توبه": 9 };
 const dg = (t: string) => String(t).replace(/[۰-۹]/g, c => String("۰۱۲۳۴۵۶۷۸۹".indexOf(c)));
 export function qinfo(x: string): { n: number; f: number; t: number } | null {
   const m = x.match(/سوره\s+(\S+)/); const n = m && SURA[m[1]]; if (!n) return null;

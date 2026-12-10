@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { bindings } from "../../lib/bindings.server";
 import { currentUser, jsonError } from "../../lib/auth.server";
 import { canManageClass } from "../../lib/access.server";
-import { defaultClassWeek, expandWeek, stockholmToday, addDays, dayIndexOf, jalaliLabel, isIsoDate, locateDay, DAY_NAMES, DAILY_ITEMS, type DailyItem, type PlanDay } from "../../lib/plan.server";
+import { defaultClassWeek, expandWeek, stockholmToday, addDays, dayIndexOf, isClassDay, jalaliLabel, isIsoDate, locateDay, DAY_NAMES, DAILY_ITEMS, type DailyItem, type PlanDay } from "../../lib/plan.server";
 import { programForClass, programForUser, type ClassProgram } from "../../lib/program.server";
 import { resolveRange, quranComUrl, audioFor, translationFor } from "../../lib/quran.server";
 import { TASKS, STORED, TASK_LABELS, tickKey, needOf, neededTasks, computeStats, dayCount, type Task } from "../../lib/plan-gamify";
@@ -60,17 +60,19 @@ export const Route = createFileRoute("/api/plan")({ server: { handlers: {
    const prev = addDays(date, -1), next = addDays(date, 1);
    const day = week.days[idx];
    const ticks = await userTicks(DB, user.id, prog);
+   const clsRow = await DB.prepare(prog ? "SELECT class_day FROM classes WHERE id=?" : "SELECT c.class_day FROM class_members m JOIN classes c ON c.id=m.class_id WHERE m.user_id=? ORDER BY m.joined_at,c.id LIMIT 1").bind(prog ? prog.classId : user.id).first<{ class_day: string | null }>();
+   const classDayName = clsRow?.class_day ?? "";
    const wi = all.findIndex(w => w.week_number === week.week_number), need = needOf(all, wi, idx);
    const wVideos = prog ? (await videosForWeeks(DB, prog.programId, [week.week_number], user.id)).get(week.week_number) ?? [] : [];   // the week is open (openDated), so its videos are visible
    const stats = computeStats(all, ticks, today, addDays);
-   const strip = week.days.map((_, i) => ({ index: i, name: DAY_NAMES[i], date: addDays(week.start_date!, i), ...dayCount(all, wi, i, ticks) }));
+   const strip = week.days.map((_, i) => ({ index: i, name: DAY_NAMES[i], date: addDays(week.start_date!, i), classDay: isClassDay(classDayName, i), ...dayCount(all, wi, i, ticks) }));
    const newDays = newDaysOf(week), newAll = all.flatMap(w => w.start_date && w.start_date <= today ? newDaysOf(w).map(i => `${w.week_number}:${i}:memorize`) : []);
    const items = neededTasks(need).map(key => {
     const ranges = key === "review" ? [...day.review, ...day.basket] : day.new ? [day.new] : [];
     return { key, label: TASK_LABELS[key], ranges, review: key === "review" ? day.review : undefined, basket: key === "review" ? day.basket : undefined, done: ticks.has(`${week.week_number}:${idx}:${key}`),
      ...(key === "memorize" ? { links: ranges.map(quranComUrl) } : {}), ...(key === "listen" ? { audio: ranges.map(audioFor) } : {}), ...(key === "translate" ? { translation: ranges.map(translationFor) } : {}) };
    });
-   return Response.json({ track: TRACK, program: progInfo, videos: wVideos, today, week: { week_number: week.week_number, title: week.title }, day: { index: idx, name: DAY_NAMES[idx], date, jdate: jalaliLabel(date), kind: day.kind, isToday: date === today, future: date > today, prev: locateDay(openDated, prev) ? prev : null, next: locateDay(openDated, next) ? next : null },
+   return Response.json({ track: TRACK, program: progInfo, videos: wVideos, today, week: { week_number: week.week_number, title: week.title }, day: { index: idx, name: DAY_NAMES[idx], date, jdate: jalaliLabel(date), kind: day.kind, isClassDay: isClassDay(classDayName, idx), isToday: date === today, future: date > today, prev: locateDay(openDated, prev) ? prev : null, next: locateDay(openDated, next) ? next : null },
     items, strip, stats: { ...stats, memorizedDays: newAll.filter(k => ticks.has(k)).length, memorizeDays: newAll.length, weekMemorized: newDays.filter(i => ticks.has(`${week.week_number}:${i}:memorize`)).length, weekMemorize: newDays.length } });
   }
 
