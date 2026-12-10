@@ -49,12 +49,12 @@ export function tadabburFor(range: string): TadabburInfo | null {
     summaries: s.ranges.filter(x => x.from <= r.to && x.to >= r.from).map(x => ({ summary: x.summary, url: x.url || s.url })) };
 }
 
-/** Per-verse recitation (Mishary Alafasy) from EveryAyah's static CDN, no key: https://everyayah.com */
+/** Per-verse recitation (Parhizgar, as in hefz-app) from EveryAyah's static CDN, no key: https://everyayah.com */
 export type AudioInfo = { reciter: string; source: string; verses: { n: number; url: string }[] };
 export function audioFor(range: string): AudioInfo | null {
   const b = resolveRange(range), r = parseRange(range); if (!b || !r) return null;
   const p3 = (n: number | string) => String(n).padStart(3, "0");
-  return { reciter: "مشاری العفاسی", source: "https://everyayah.com", verses: b.verses.map(v => ({ n: v.n, url: `https://everyayah.com/data/Alafasy_128kbps/${p3(r.surah)}${p3(v.n)}.mp3` })) };
+  return { reciter: "پرهیزگار", source: "https://everyayah.com", verses: b.verses.map(v => ({ n: v.n, url: `https://everyayah.com/data/Parhizgar_48kbps/${p3(r.surah)}${p3(v.n)}.mp3` })) };
 }
 /** Verbatim Bahrampour verse translation (Tanzil edition fa.bahrampour, unmodified, attributed). Only the plan's surahs are bundled. */
 export type TranslationInfo = { translator: string; source: string; sourceUrl: string; link: string | null; verses: { n: number; text: string }[] };
