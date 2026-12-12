@@ -28,4 +28,10 @@ test("range spellings from the workbooks", () => {
   expect(normalizeRange("سوره آل عمران آیات 38 تا 39")).toBe("آیات ۳۸ تا ۳۹ سوره عمران");
   expect(normalizeRange("آیات 28 تا 37 آل عمران")).toBe("آیات ۲۸ تا ۳۷ سوره عمران");
   expect(normalizeRange("آیه 5 سوره التوبة")).toBe("آیه ۵ سوره توبه");
+  expect(normalizeRange("سوره آل\u200cعمران آیه  50")).toBe("آیه ۵۰ سوره عمران");   // ZWNJ spelling in the 2026-12 online workbook
+  expect(normalizeRange("آِیات 34 تا 45 سوره انفال")).toBe("آیات ۳۴ تا ۴۵ سوره انفال");
+  expect(normalizeRange("آیات آیات 21 تا 24 سوره حشر")).toBe("آیات ۲۱ تا ۲۴ سوره حشر");
+  expect(normalizeRange("1 تا 5 سوره احزاب")).toBe("آیات ۱ تا ۵ سوره احزاب");
+  expect(normalizeRange("آیات 1 تا 9 آیات سوره آل\u200cعمران")).toBe("آیات ۱ تا ۹ سوره عمران");
+  expect(normalizeRange("آیات 27 سوره فتح")).toBe("آیه ۲۷ سوره فتح");
 });
