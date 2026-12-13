@@ -3,6 +3,7 @@
 import text from "./quran-uthmani.json";
 import notesData from "./tadabbur-notes.json";
 import bahrampour from "./bahrampour-fa.json";
+import makarem from "./makarem-fallback.json";
 
 const SURAH: Record<string, string> = { "انفال": "8", "احزاب": "33", "محمد": "47", "فتح": "48", "حجرات": "49", "حشر": "59", "ممتحنه": "60", "صف": "61", "جمعه": "62", "منافقون": "63", "عمران": "3", "توبه": "9" };
 const en = (s: string) => s.replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
@@ -57,10 +58,11 @@ export function audioFor(range: string): AudioInfo | null {
   return { reciter: "پرهیزگار", source: "https://everyayah.com", verses: b.verses.map(v => ({ n: v.n, url: `https://everyayah.com/data/Parhizgar_48kbps/${p3(r.surah)}${p3(v.n)}.mp3` })) };
 }
 /** Verbatim Bahrampour verse translation (Tanzil edition fa.bahrampour, unmodified, attributed). Only the plan's surahs are bundled. */
-export type TranslationInfo = { translator: string; source: string; sourceUrl: string; link: string | null; verses: { n: number; text: string }[] };
+export type TranslationInfo = { translator: string; source: string; sourceUrl: string; link: string | null; verses: { n: number; text: string; by?: string }[] };
+/** Tanzil's Bahrampour edition cuts some verses off at 250 characters; for those verses (listed in makarem-fallback.json) the complete Makarem Shirazi translation is shown instead, labelled per verse (Zeinab, 2026-12-13). */
 export function translationFor(range: string): TranslationInfo | null {
   const b = resolveRange(range), r = parseRange(range); if (!b || !r) return null;
   const list = (bahrampour as Record<string, string[]>)[r.surah]; if (!list) return null;
   return { translator: "ترجمهٔ استاد ابوالفضل بهرام‌پور", source: "Tanzil.net", sourceUrl: `https://tanzil.net/#trans/fa.bahrampour/${r.surah}:${r.from}`, link: quranComUrl(range),
-    verses: b.verses.map(v => ({ n: v.n, text: list[v.n - 1] })) };
+    verses: b.verses.map(v => { const alt = (makarem as Record<string, Record<string, string>>)[r.surah]?.[String(v.n)]; return alt ? { n: v.n, text: alt, by: "ترجمهٔ مکارم شیرازی" } : { n: v.n, text: list[v.n - 1] }; }) };
 }

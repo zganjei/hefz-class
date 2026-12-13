@@ -21,7 +21,7 @@ async function call(path: string, body?: unknown, method = "GET") {
   return d;
 }
 type AudioInfo = { reciter: string; source: string; verses: { n: number; url: string }[] };
-type TranslationInfo = { translator: string; source: string; sourceUrl: string; verses: { n: number; text: string }[] };
+type TranslationInfo = { translator: string; source: string; sourceUrl: string; verses: { n: number; text: string; by?: string }[] };
 type Item = { key: Task; label: string; ranges: string[]; review?: string[]; basket?: string[]; done: boolean; links?: (string | null)[]; audio?: (AudioInfo | null)[]; translation?: (TranslationInfo | null)[] };
 type Level = { index: number; name: string; from: number; next: { name: string; at: number } | null };
 type Data = {
@@ -150,7 +150,7 @@ export function LearnerPlan() {
                 {!!it.basket?.length && <><div className="lab">مرور سبد</div><div className="rv">{it.basket.map((x, i) => <ReviewItem key={i} text={x} onOpen={setViewer} />)}</div></>}
               </>}
               {it.key === "listen" && (it.audio?.[0] ? <AudioQueue info={it.audio[0]} /> : <div className="empty">صوت این محدوده موجود نیست.</div>)}
-              {it.key === "translate" && (it.translation?.[0] ? it.translation[0].verses.map(v => <div className="ay" key={v.n}><div className="fa"><span className="num" style={{ margin: "0 0 0 6px" }}>{fa(v.n)}</span>{v.text}</div></div>) : <div className="empty">ترجمه‌ی این محدوده موجود نیست.</div>)}
+              {it.key === "translate" && (it.translation?.[0] ? it.translation[0].verses.map(v => <div className="ay" key={v.n}><div className="fa"><span className="num" style={{ margin: "0 0 0 6px" }}>{fa(v.n)}</span>{v.text}{v.by && <small style={{ display: "block", opacity: 0.7 }}>({v.by})</small>}</div></div>) : <div className="empty">ترجمه‌ی این محدوده موجود نیست.</div>)}
             </div>
           </div>;
         })}
