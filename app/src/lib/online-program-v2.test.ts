@@ -22,8 +22,8 @@ test("new verses are contiguous per surah and cover every surah fully", () => {
   }
   expect(last).toEqual(LEN);
 });
-test("review and basket items are strings; at most the known typos fail to resolve", () => {
+test("review and basket items are strings; every item resolves to resolve", () => {
   let bad = 0;
   for (const w of weeks) for (const d of w.days) for (const x of [...d.review, ...d.basket]) { expect(typeof x).toBe("string"); if (!parseRange(x) && !/^صفحه|^صفحات/.test(x)) bad++; }
-  expect(bad).toBe(12);   // workbook typos kept as written (listed in the PR)
+  expect(bad).toBe(0);   // corrected workbook (2026-12-13) + wk90 «فتح 87-93» -> «سوره توبه»
 });
